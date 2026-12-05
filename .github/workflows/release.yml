@@ -1,0 +1,30 @@
+# Publishes a release with the app file held on the dist branch.
+# Runs when the dist branch changes (version taken from its VERSION file), or from the Actions tab.
+name: Release
+on:
+  push:
+    branches: [dist]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, such as 1.0.0
+        required: false
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dist
+      - name: Check the files
+        run: sha256sum -c SHA256SUMS
+      - name: Publish the release
+        run: |
+          v="${{ inputs.version }}"; [ -n "$v" ] || v=$(cat VERSION)
+          if gh release view "v$v" >/dev/null 2>&1; then echo "v$v already published"; exit 0; fi
+          files=$(awk '{print $2}' SHA256SUMS)
+          gh release create "v$v" $files --target main --title "Scale of Everything $v" --notes-file NOTES.md --latest
+        env:
+          GH_TOKEN: ${{ github.token }}
